@@ -368,7 +368,7 @@ function render(D){
     $("wg").innerHTML = shown.map(p=>`<tr><td><span class="dot ${p.online?"on":""}"></span>${esc(p.name)} <span class="dim">${esc(p.ip)}</span></td><td class="${p.online?"ok":"dim"}">${ago(p.ago)}</td><td class="n">${p.handshake?bytes(p.tx)+" / "+bytes(p.rx):"-"}</td></tr>`).join("")
       + (S.wg.length>shown.length ? `<tr><td class="dim" colspan="3">+ ${S.wg.length-shown.length} client mai collegati</td></tr>`:"");
     // dischi
-    const devOf = {Sistema:"@@DISK_SYS@@", Media:"@@DISK_MEDIA@@", Indice:"@@DISK_INDEX@@"};
+    const devOf = {Sistema:"Sistema", Media:"Media", Indice:"Indice"};
     $("disks").innerHTML = S.disks.map(d=>{
       const p = d.total ? Math.round(100*d.used/d.total) : 0, io = (F.io||{})[devOf[d.name]]||{};
       let extra = "", col = d.name==="Media" ? "var(--orange)" : (lvl(p,80,92)||"var(--orange)");

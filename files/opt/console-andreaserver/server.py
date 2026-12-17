@@ -16,7 +16,7 @@ ALLOWED = [ipaddress.ip_network(n) for n in
            ("127.0.0.0/8", "@@LAN_NET@@", "10.9.0.0/24", "10.8.0.0/24", "::1/128")]
 MOUNTS = {"Sistema": "/", "Media": "@@MEDIA_MOUNT@@",
           "Indice": "@@INDEX_MOUNT@@"}
-DISKS = {"@@DISK_SYS@@": "Sistema", "@@DISK_MEDIA@@": "Media", "@@DISK_INDEX@@": "Indice"}
+DISKS = {"Sistema": "Sistema", "Media": "Media", "Indice": "Indice"}   # ruoli: le sigle sdX si ricavano dai montaggi
 NICS = ("@@NIC@@", "wg0", "tun0")
 SERVICES = [("pihole-FTL", "Pi-hole"), ("jellyfin", "Jellyfin"), ("smbd", "Samba"),
             ("openvpn@server", "OpenVPN"), ("wg-quick@wg0", "WireGuard"),
@@ -75,12 +75,43 @@ def net_bytes():
     return out
 
 
+_roles = {"t": 0, "map": {}}
+
+
+def disk_roles():
+    """{sigla disco: ruolo}, ricavata dai punti di montaggio: non dipende dall'ordine in cui
+    il sistema assegna sda/sdb ai dischi USB (cambia da un avvio all'altro)."""
+    if time.time() - _roles["t"] < 60:
+        return _roles["map"]
+    _roles["t"] = time.time()
+    src = {}
+    for line in read("/proc/mounts").splitlines():
+        f = line.split()
+        if len(f) > 1 and f[0].startswith("/dev/"):
+            src[f[1].replace("\\040", " ")] = f[0]
+    m = {}
+    for role, mnt in MOUNTS.items():
+        dev = src.get(mnt)
+        if not dev:
+            continue
+        try:
+            real = os.path.realpath("/sys/class/block/" + os.path.basename(os.path.realpath(dev)))
+            parent = os.path.basename(os.path.dirname(real))
+            m[os.path.basename(real) if parent == "block" else parent] = role
+        except OSError:
+            pass
+    if m:
+        _roles["map"] = m
+    return _roles["map"]
+
+
 def disk_sectors():
     out = {}
+    roles = disk_roles()
     for line in read("/proc/diskstats").splitlines():
         f = line.split()
-        if len(f) > 9 and f[2] in DISKS:
-            out[f[2]] = (int(f[5]), int(f[9]))
+        if len(f) > 9 and f[2] in roles:
+            out[roles[f[2]]] = (int(f[5]), int(f[9]))
     return out
 
 

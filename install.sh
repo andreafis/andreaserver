@@ -56,13 +56,6 @@ detect() {
   LAN_IP=${cidr%/*}
   LAN_NET=$(python3 -c 'import ipaddress,sys; print(ipaddress.ip_interface(sys.argv[1]).network)' "$cidr" 2>/dev/null || echo "${LAN_IP%.*}.0/24")
 }
-disk_of() {  # disco fisico che contiene un punto di montaggio (es. sda), "none" se non c'è
-  local src pk
-  src=$(findmnt -no SOURCE "$1" 2>/dev/null | grep '^/dev/' | head -1) || true
-  [ -n "$src" ] || { echo none; return; }
-  pk=$(lsblk -no PKNAME "$src" 2>/dev/null | head -1)
-  echo "${pk:-none}"
-}
 pick_mount() {  # $1 = domanda, $2 = valore se "nessuno"
   local items=() line
   while read -r line; do
@@ -112,9 +105,6 @@ wizard() {
 
 save_conf() {
   mkdir -p "$CONF_DIR"; chmod 700 "$CONF_DIR"
-  DISK_SYS=$(disk_of /); DISK_MEDIA=$(disk_of "$MEDIA_MOUNT"); DISK_INDEX=$(disk_of "$INDEX_MOUNT")
-  [ "$DISK_INDEX" = "$DISK_SYS" ] && DISK_INDEX=none
-  [ "$DISK_MEDIA" = "$DISK_SYS" ] && DISK_MEDIA=none
   umask 077
   cat > "$CONF" <<EOF
 # AndreaServer - configurazione di questa macchina (NON va messa su GitHub)
@@ -124,9 +114,6 @@ LAN_IP="$LAN_IP"
 LAN_NET="$LAN_NET"
 MEDIA_MOUNT="$MEDIA_MOUNT"
 INDEX_MOUNT="$INDEX_MOUNT"
-DISK_SYS="$DISK_SYS"
-DISK_MEDIA="$DISK_MEDIA"
-DISK_INDEX="$DISK_INDEX"
 CITY="$CITY"
 LAT="$LAT"
 LON="$LON"
@@ -144,7 +131,6 @@ render() {  # $1 sorgente  $2 destinazione  $3 permessi
   sed -e "s|@@MEDIA_MOUNT@@|$MEDIA_MOUNT|g" \
       -e "s|@@INDEX_MOUNT@@/|${INDEX_MOUNT%/}/|g" -e "s|@@INDEX_MOUNT@@|$INDEX_MOUNT|g" \
       -e "s|@@LAN_IP@@|$LAN_IP|g" -e "s|@@LAN_NET@@|$LAN_NET|g" -e "s|@@NIC@@|$NIC|g" \
-      -e "s|@@DISK_SYS@@|$DISK_SYS|g" -e "s|@@DISK_MEDIA@@|$DISK_MEDIA|g" -e "s|@@DISK_INDEX@@|$DISK_INDEX|g" \
       -e "s|@@CITY@@|$CITY|g" -e "s|@@LAT@@|$LAT|g" -e "s|@@LON@@|$LON|g" \
       -e "s|@@SHARE_NAME@@|$SHARE_NAME|g" -e "s|@@SHARE_GUEST@@|$SHARE_GUEST|g" "$1" > "$2"
   chmod "$3" "$2"
